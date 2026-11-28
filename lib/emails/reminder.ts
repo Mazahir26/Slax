@@ -436,7 +436,6 @@ interface DocumentOptions {
 }
 
 function renderDocument(options: DocumentOptions): string {
-  const logoUrl = `${options.siteUrl}/logo.png`;
   const preheaderPadding = "&#847;&zwnj;&nbsp;".repeat(16);
 
   return `<!doctype html>
@@ -489,9 +488,7 @@ function renderDocument(options: DocumentOptions): string {
             <td class="card-pad" style="padding:24px 34px 0 34px;">
               <a href="${escapeHtml(
                 options.siteUrl
-              )}" target="_blank" rel="noopener" style="text-decoration:none;"><img src="${escapeHtml(
-    logoUrl
-  )}" width="72" height="72" alt="Slax" style="display:block;width:72px;height:72px;border:0;outline:none;text-decoration:none;"></a>
+              )}" target="_blank" rel="noopener" style="display:inline-block;font-family:${FONT};font-size:24px;line-height:28px;font-weight:700;letter-spacing:-0.6px;color:${BRAND_DARK};text-decoration:none;">Slax</a>
             </td>
           </tr>
           <tr>

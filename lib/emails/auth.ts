@@ -15,7 +15,6 @@ function escapeHtml(value: string): string {
 /** Email HTML body for the NextAuth sign-in (magic link) email. */
 export function signInEmailHtml({
   url,
-  host,
   email,
 }: {
   url: string;
@@ -25,9 +24,6 @@ export function signInEmailHtml({
   // Escape first, then insert zero-width spaces before dots for display. The
   // entities produced by escaping do not contain dots, so this order is safe.
   const escapedEmail = escapeHtml(email).replace(/\./g, "&#8203;.");
-  // The host is only used inside the logo URL attribute, so it must stay a
-  // real hostname: zero-width separators would break the image request.
-  const escapedHost = escapeHtml(host);
   const escapedUrl = escapeHtml(url);
 
   return `<!doctype html>
@@ -129,16 +125,8 @@ export function signInEmailHtml({
                   <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%">
                     <tbody>
                       <tr>
-                        <td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
-                          <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border-spacing:0px;">
-                            <tbody>
-                              <tr>
-                                <td style="width:160px;">
-                                  <img height="auto" alt="Slax" src="https://${escapedHost}/logo.png" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%;font-size:13px;" width="160" />
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
+                        <td align="center" style="padding:10px 25px 20px 25px;word-break:break-word;">
+                          <div style="font-family:Helvetica,Arial,sans-serif;font-size:28px;line-height:1;font-weight:700;letter-spacing:-0.4px;color:#0b1f3a;">Slax</div>
                         </td>
                       </tr>
                       <tr>
