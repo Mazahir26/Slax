@@ -138,8 +138,9 @@ function normaliseReminder(data: ReminderEmailData): NormalisedReminder {
         item !== null && typeof item === "object"
     )
     .map((item) => ({
-      name: plainName(item.name),
-      dateLabel: cleanText(item.dateLabel),
+      name: typeof item.name === "string" ? plainName(item.name) : "",
+      dateLabel:
+        typeof item.dateLabel === "string" ? cleanText(item.dateLabel) : "",
     }))
     .filter((item) => item.name.length > 0);
 
@@ -247,10 +248,24 @@ function logoRow(logoUrl: string, width: number): string {
   </tr>`;
 }
 
-function footerColumn(siteUrl: string, linkLabel: string): string {
+function footerColumn(
+  siteUrl: string,
+  linkLabel: string,
+  variant: "reminder" | "birthday"
+): string {
+  const font = variant === "birthday" ? "helvetica" : "Helvetica, sans-serif";
+  const firstPadding =
+    variant === "birthday"
+      ? "padding:10px 25px;padding-top:30px;"
+      : "padding:10px 25px;padding-bottom:14px;";
+  const secondPadding =
+    variant === "birthday"
+      ? "padding:10px 25px;padding-top:10px;"
+      : "padding:10px 25px;padding-bottom:10px;";
+
   return legacyColumn(`<tr>
-    <td align="center" style="font-size:0px;padding:10px 25px;padding-bottom:14px;word-break:break-word;">
-      <div style="font-family:Helvetica, sans-serif;font-size:15px;line-height:1;text-align:center;color:#000000;">This is an automated email, if you don't want to hear from us you may login to <a style="text-decoration:none;color:${LINK_BLUE}" href="${escapeHtml(
+    <td align="center" style="font-size:0px;${firstPadding}word-break:break-word;">
+      <div style="font-family:${font};font-size:15px;line-height:1;text-align:center;color:#000000;">This is an automated email, if you don't want to hear from us you may login to <a style="text-decoration:none;color:${LINK_BLUE}" href="${escapeHtml(
         siteUrl
       )}">${escapeHtml(
         linkLabel
@@ -258,8 +273,8 @@ function footerColumn(siteUrl: string, linkLabel: string): string {
     </td>
   </tr>
   <tr>
-    <td align="center" style="font-size:0px;padding:10px 25px;padding-bottom:10px;word-break:break-word;">
-      <div style="font-family:Helvetica, sans-serif;font-size:15px;line-height:1;text-align:center;color:#000000;">&#169; ${copyrightYear()} Slax. All rights reserved</div>
+    <td align="center" style="font-size:0px;${secondPadding}word-break:break-word;">
+      <div style="font-family:${font};font-size:15px;line-height:1;text-align:center;color:#000000;">&#169; ${copyrightYear()} Slax. All rights reserved</div>
     </td>
   </tr>`);
 }
@@ -329,7 +344,7 @@ export function buildReminderEmail(data: ReminderEmailData): {
     </tr>`);
   }
 
-  columns += footerColumn(siteUrl, "slax");
+  columns += footerColumn(siteUrl, "slax", "reminder");
 
   const html = legacyDocument(columns);
 
@@ -338,24 +353,23 @@ export function buildReminderEmail(data: ReminderEmailData): {
     "",
   ];
   if (content.today.length > 0) {
-    textLines.push("Make sure you wish them today:");
+    textLines.push("Make sure you wish them today");
     for (const name of content.today) {
-      textLines.push(`- ${name}.`);
+      textLines.push(`${name}.`);
     }
     textLines.push("");
   }
   if (content.upcoming.length > 0) {
-    textLines.push("Upcoming Birthdays:");
+    textLines.push("Upcoming Birthdays");
     for (const item of content.upcoming) {
-      textLines.push(`- ${item.name}'s birthday on ${item.dateLabel}.`);
+      textLines.push(`${item.name}'s birthday on ${item.dateLabel}.`);
     }
     textLines.push("");
   }
   textLines.push(
-    "This is an automated email, if you don't want to hear from us you may login to slax and delete your account. Thank You",
-    siteUrl,
+    `This is an automated email, if you don't want to hear from us you may login to slax at ${siteUrl} and delete your account. Thank You`,
     "",
-    `© ${copyrightYear()} Slax. All rights reserved.`
+    `© ${copyrightYear()} Slax. All rights reserved`
   );
 
   return {
@@ -394,7 +408,7 @@ export function buildBirthdayEmail(data: BirthdayEmailData): {
       <td align="center" style="font-size:0px;padding:10px 25px;padding-top:40px;word-break:break-word;">
         <div style="font-family:sans-serif,Arial,Georgia,Helvetica;font-size:15px;line-height:20px;text-align:center;color:#000000;">Hold Tight!!! Your life is about to blast into the stratosphere. 10, 9, 8, 7, 6, 5, 4, 3. 2 1 HAPPY BIRTHDAY!! P.S. don't forget your seatbelt.</div>
       </td>
-    </tr>`) + footerColumn(siteUrl, "Slax");
+    </tr>`) + footerColumn(siteUrl, "Slax", "birthday");
 
   const html = legacyDocument(columns);
 
@@ -402,10 +416,9 @@ export function buildBirthdayEmail(data: BirthdayEmailData): {
 
 Hold Tight!!! Your life is about to blast into the stratosphere. 10, 9, 8, 7, 6, 5, 4, 3. 2 1 HAPPY BIRTHDAY!! P.S. don't forget your seatbelt.
 
-This is an automated email, if you don't want to hear from us you may login to slax and delete your account. Thank You
-${siteUrl}
+This is an automated email, if you don't want to hear from us you may login to Slax at ${siteUrl} and delete your account. Thank You
 
-© ${copyrightYear()} Slax. All rights reserved.
+© ${copyrightYear()} Slax. All rights reserved
 `;
 
   return { subject, html, text };
