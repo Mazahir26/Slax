@@ -1,29 +1,17 @@
 /**
- * Reminder and happy-birthday email bodies.
+ * Legacy reminder and happy-birthday email bodies.
  *
- * Self-contained HTML (table based, responsive, inline styles) plus a matching
- * plain-text alternative. The templates deliberately use the product's solid
- * blue brand colour and cream/white surfaces instead of gradients, and rely on
- * system-friendly fonts so they render consistently in every mail client.
+ * These are the pre-modernisation HTML templates, restored deliberately:
+ * no hidden preheader, no emoji in the body, plain black text on white, and
+ * the original automated-email footer. Subject lines are the original fixed
+ * subjects too. Keep this template free of hidden content and remote assets
+ * when updating copy or layout later.
  */
 
 import { sanitizeHeaderValue } from "../reminders";
 
-/* -------------------------------------------------------------------------- */
-/* Design tokens                                                              */
-/* -------------------------------------------------------------------------- */
-
-const BRAND = "#0068c4";
-const BRAND_DARK = "#163455";
-const INK = "#1a1c23";
-const BODY = "#3f444d";
-const MUTED = "#62666f";
-const BORDER = "#e8e2d6";
-const HAIRLINE = "#edf0f4";
-const CANVAS = "#f7f3ec";
-const SURFACE = "#ffffff";
-const ACCENT = "#e8f1fc";
 const FONT = "Helvetica, Arial, sans-serif";
+const LINK_BLUE = "#2a88f3";
 
 /* -------------------------------------------------------------------------- */
 /* Public types                                                               */
@@ -53,23 +41,9 @@ export interface BirthdayEmailData {
   siteUrl: string;
 }
 
-type Variant = "today" | "tomorrow" | "upcoming" | "mixed" | "empty";
-
-interface UpcomingBirthday {
-  name: string;
-  daysUntil: number;
-  dateLabel: string;
-}
-
-interface ReminderContent {
-  variant: Variant;
-  subject: string;
-  preheader: string;
-  eyebrow: string;
-  heading: string;
-  intro: string;
+interface NormalisedReminder {
   today: string[];
-  upcoming: UpcomingBirthday[];
+  upcoming: { name: string; dateLabel: string }[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -152,156 +126,7 @@ function greetingFromEmail(user: string): string {
   return localPart.length > 0 ? localPart : "there";
 }
 
-function relativeDayLabel(daysUntil: number): string {
-  const days = Math.max(0, Math.trunc(daysUntil));
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  return `In ${days} days`;
-}
-
-/**
- * Join names for prose: "Ada", "Ada and Bob", "Ada, Bob and Cleo".
- * Very long lists keep the first few names and summarise the rest.
- */
-function formatNameList(names: string[], limit = 5): string {
-  const cleaned = names
-    .map((name) => cleanText(name))
-    .filter((name) => name.length > 0);
-  if (cleaned.length === 0) return "";
-  if (cleaned.length === 1) return cleaned[0];
-  if (cleaned.length > limit) {
-    const shown = cleaned.slice(0, limit);
-    const remaining = cleaned.length - shown.length;
-    return `${shown.join(", ")} and ${remaining} more`;
-  }
-  return `${cleaned.slice(0, -1).join(", ")} and ${cleaned[cleaned.length - 1]}`;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Content selection                                                          */
-/* -------------------------------------------------------------------------- */
-
-function pickVariant(today: string[], upcoming: UpcomingBirthday[]): Variant {
-  if (today.length > 0 && upcoming.length > 0) return "mixed";
-  if (today.length > 0) return "today";
-  if (upcoming.length > 0) {
-    if (upcoming.length === 1 && upcoming[0].daysUntil === 1) return "tomorrow";
-    return "upcoming";
-  }
-  return "empty";
-}
-
-function reminderSubject(
-  variant: Variant,
-  today: string[],
-  upcoming: UpcomingBirthday[]
-): string {
-  let subject: string;
-  switch (variant) {
-    case "today":
-      subject =
-        today.length === 1
-          ? `🎂 ${headerName(today[0])}'s birthday is today`
-          : `🎂 ${today.length} birthdays today`;
-      break;
-    case "tomorrow":
-      subject = `${headerName(upcoming[0].name)}'s birthday is tomorrow`;
-      break;
-    case "upcoming":
-      subject =
-        upcoming.length === 1
-          ? `${headerName(upcoming[0].name)}'s birthday is in ${
-              upcoming[0].daysUntil
-            } days`
-          : "Upcoming birthdays this week";
-      break;
-    case "mixed":
-      subject = "Today + upcoming birthdays";
-      break;
-    default:
-      subject = "Your Slax birthday reminders";
-      break;
-  }
-  // Stored names are untrusted: strip CR/LF before the value reaches a header.
-  return sanitizeHeaderValue(subject, 90);
-}
-
-function reminderPreheader(
-  variant: Variant,
-  today: string[],
-  upcoming: UpcomingBirthday[]
-): string {
-  switch (variant) {
-    case "today":
-      return today.length === 1
-        ? `${cleanText(today[0])}'s birthday is today. A quick note goes a long way.`
-        : `${formatNameList(
-            today
-          )} are celebrating today. A quick note goes a long way.`;
-    case "tomorrow":
-      return `${cleanText(upcoming[0].name)}'s birthday is tomorrow.`;
-    case "upcoming":
-      return upcoming.length === 1
-        ? `${cleanText(upcoming[0].name)}'s birthday is in ${
-            upcoming[0].daysUntil
-          } days.`
-        : `${upcoming.length} birthdays coming up this week.`;
-    case "mixed":
-      return `${today.length} today and ${upcoming.length} coming up.`;
-    default:
-      return "Birthdays worth remembering, gathered in one place.";
-  }
-}
-
-function reminderHeading(variant: Variant, today: string[]): string {
-  switch (variant) {
-    case "today":
-      return today.length === 1
-        ? "Today's the day."
-        : "A few candles to blow out.";
-    case "tomorrow":
-      return "Tomorrow's the big day.";
-    case "upcoming":
-      return "Birthdays on the horizon.";
-    case "mixed":
-      return "Today, and the days ahead.";
-    default:
-      return "Birthdays worth remembering.";
-  }
-}
-
-function reminderIntro(
-  variant: Variant,
-  today: string[],
-  upcoming: UpcomingBirthday[]
-): string {
-  switch (variant) {
-    case "today":
-      if (today.length === 1) {
-        return "A quick message today means more than a late one tomorrow.";
-      }
-      return "A quick message to each of them goes a long way.";
-    case "tomorrow":
-      return "You are already ahead of the last-minute scramble. A quick message today goes a long way.";
-    case "upcoming":
-      return upcoming.length === 1
-        ? "A little notice goes a long way. You have time to plan something thoughtful."
-        : `${upcoming.length} birthdays are coming up. Here is your head start.`;
-    case "mixed": {
-      const todayClause =
-        today.length === 1
-          ? "There is a birthday today"
-          : `There are ${today.length} birthdays today`;
-      const upcomingClause =
-        upcoming.length === 1 ? "one more" : `${upcoming.length} more`;
-      return `${todayClause}, and ${upcomingClause} just around the corner. No scrambling required.`;
-    }
-    default:
-      return "Nothing on the calendar just yet. We will let you know when a birthday gets close.";
-  }
-}
-
-function buildReminderContent(data: ReminderEmailData): ReminderContent {
+function normaliseReminder(data: ReminderEmailData): NormalisedReminder {
   const today = (Array.isArray(data.today) ? data.today : [])
     .filter((name): name is string => typeof name === "string")
     .map(plainName)
@@ -313,230 +138,145 @@ function buildReminderContent(data: ReminderEmailData): ReminderContent {
         item !== null && typeof item === "object"
     )
     .map((item) => ({
-      name: plainName(item.name),
-      daysUntil: Number.isFinite(item.daysUntil) ? item.daysUntil : 1,
-      dateLabel: cleanText(item.dateLabel),
+      name: typeof item.name === "string" ? plainName(item.name) : "",
+      dateLabel:
+        typeof item.dateLabel === "string" ? cleanText(item.dateLabel) : "",
     }))
     .filter((item) => item.name.length > 0);
 
-  const variant = pickVariant(today, upcoming);
-
-  return {
-    variant,
-    subject: reminderSubject(variant, today, upcoming),
-    preheader: reminderPreheader(variant, today, upcoming),
-    eyebrow: "Birthday reminder",
-    heading: reminderHeading(variant, today),
-    intro: reminderIntro(variant, today, upcoming),
-    today,
-    upcoming,
-  };
+  return { today, upcoming };
 }
 
 /* -------------------------------------------------------------------------- */
-/* HTML fragments                                                             */
+/* Legacy HTML shell                                                          */
 /* -------------------------------------------------------------------------- */
 
-function todaySectionHtml(names: string[]): string {
-  const rows = names
-    .map(
-      (name) => `<div style="font-family:${FONT};font-size:16px;line-height:24px;font-weight:600;color:${INK};padding-top:10px;"><span style="color:${BRAND};font-weight:700;">&#8226;</span>&nbsp;&nbsp;${displayName(
-        name
-      )}</div>`
-    )
-    .join("");
-
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:${ACCENT};border-left:3px solid ${BRAND};border-radius:0 10px 10px 0;">
-  <tr>
-    <td class="section-pad" style="padding:18px 20px 20px 20px;">
-      <div style="font-family:${FONT};font-size:10px;line-height:14px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${BRAND};">Today</div>
-      ${rows}
-    </td>
-  </tr>
-</table>`;
+function legacyColumn(innerRows: string): string {
+  return `<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" style="width:600px;" width="600" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
+  <div style="margin:0px auto;max-width:600px;">
+    <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width:100%;">
+      <tbody>
+        <tr>
+          <td style="direction:ltr;font-size:0px;padding:20px 0;text-align:center;">
+            <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
+            <div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%;">
+              <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%">
+                <tbody>
+                  ${innerRows}
+                </tbody>
+              </table>
+            </div>
+            <!--[if mso | IE]></td></tr></table><![endif]-->
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <!--[if mso | IE]></td></tr></table><![endif]-->`;
 }
 
-function upcomingSectionHtml(items: UpcomingBirthday[]): string {
-  const rows = items
-    .map((item, index) => {
-      const isLast = index === items.length - 1;
-      const border = isLast ? "0" : `1px solid ${HAIRLINE}`;
-      return `<tr>
-        <td class="detail-cell" style="padding:12px 0;border-bottom:${border};vertical-align:top;">
-          <div style="font-family:${FONT};font-size:16px;line-height:22px;font-weight:600;color:${INK};">${displayName(
-            item.name
-          )}</div>
-          <div style="font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};padding-top:2px;">${escapeHtml(
-            item.dateLabel
-          )}</div>
-        </td>
-        <td class="detail-cell" align="right" style="padding:12px 0;border-bottom:${border};vertical-align:top;white-space:nowrap;">
-          <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:${ACCENT};font-family:${FONT};font-size:12px;line-height:16px;font-weight:700;color:${BRAND};">${relativeDayLabel(
-            item.daysUntil
-          )}</span>
-        </td>
-      </tr>`;
-    })
-    .join("");
-
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
-  <tr>
-    <td style="padding:0 0 2px 0;">
-      <div style="font-family:${FONT};font-size:10px;line-height:14px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${BRAND};">Coming up</div>
-    </td>
-  </tr>
-  ${rows}
-</table>`;
-}
-
-function sectionsHtml(content: ReminderContent): string {
-  const sections: string[] = [];
-  if (content.today.length > 0) {
-    sections.push(todaySectionHtml(content.today));
-  }
-  if (content.upcoming.length > 0) {
-    sections.push(upcomingSectionHtml(content.upcoming));
-  }
-  return sections.join(
-    `<div style="height:16px;line-height:16px;font-size:16px;">&nbsp;</div>`
-  );
-}
-
-function ctaHtml(dashboardUrl: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
-  <tr>
-    <td align="center" bgcolor="${BRAND}" style="border-radius:9px;">
-      <a class="cta-link" href="${escapeHtml(
-        dashboardUrl
-      )}" target="_blank" rel="noopener" style="display:inline-block;padding:13px 26px;border-radius:9px;background-color:${BRAND};font-family:${FONT};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;">Open Slax</a>
-    </td>
-  </tr>
-</table>`;
-}
-
-function footerHtml(dashboardUrl: string): string {
-  return `<p style="margin:0;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};">You&#39;re receiving this because you have a Slax account.</p>
-<p style="margin:8px 0 0 0;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};"><a href="${escapeHtml(
-    dashboardUrl
-  )}" target="_blank" rel="noopener" style="color:${BRAND};text-decoration:underline;">Manage reminders</a></p>
-<p style="margin:14px 0 0 0;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};">&#169; ${copyrightYear()} Slax. All rights reserved.</p>`;
-}
-
-interface DocumentOptions {
-  subject: string;
-  preheader: string;
-  eyebrow: string;
-  /** Optional "Hey name," line, already escaped. */
-  greetingHtml?: string;
-  headingHtml: string;
-  introHtml: string;
-  sectionsHtml: string;
-  dashboardUrl: string;
-  siteUrl: string;
-}
-
-function renderDocument(options: DocumentOptions): string {
-  const preheaderPadding = "&#847;&zwnj;&nbsp;".repeat(16);
-
+function legacyDocument(columns: string): string {
   return `<!doctype html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
-  <meta charset="utf-8">
+  <title></title>
+  <!--[if !mso]><!-->
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <!--<![endif]-->
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="x-apple-disable-message-reformatting">
-  <meta name="color-scheme" content="light">
-  <meta name="supported-color-schemes" content="light">
-  <title>${escapeHtml(options.subject)}</title>
+  <style type="text/css">
+    #outlook a { padding: 0; }
+    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+    p { display: block; margin: 13px 0; }
+  </style>
   <!--[if mso]>
-  <noscript>
+    <noscript>
     <xml>
-      <o:OfficeDocumentSettings>
-        <o:AllowPNG/>
-        <o:PixelsPerInch>96</o:PixelsPerInch>
-      </o:OfficeDocumentSettings>
+    <o:OfficeDocumentSettings>
+      <o:AllowPNG/>
+      <o:PixelsPerInch>96</o:PixelsPerInch>
+    </o:OfficeDocumentSettings>
     </xml>
-  </noscript>
+    </noscript>
+  <![endif]-->
+  <!--[if lte mso 11]>
+    <style type="text/css">
+      .mj-outlook-group-fix { width:100% !important; }
+    </style>
   <![endif]-->
   <style type="text/css">
-    body { margin: 0 !important; padding: 0 !important; width: 100% !important; }
-    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
-    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-    img { border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
-    a { color: ${BRAND}; }
-    @media only screen and (max-width: 420px) {
-      .email-wrap { padding: 16px 10px !important; }
-      .card-pad { padding-left: 22px !important; padding-right: 22px !important; }
-      .hero-heading { font-size: 24px !important; line-height: 31px !important; }
-      .section-pad { padding: 16px 16px 18px 16px !important; }
-      .detail-cell { display: block !important; width: 100% !important; text-align: left !important; border-bottom: 0 !important; padding: 10px 0 0 0 !important; }
-      .cta-link { padding: 14px 20px !important; }
+    @media only screen and (min-width:480px) {
+      .mj-column-per-100 { width: 100% !important; max-width: 100%; }
+    }
+  </style>
+  <style media="screen and (min-width:480px)">
+    .moz-text-html .mj-column-per-100 { width: 100% !important; max-width: 100%; }
+  </style>
+  <style type="text/css">
+    @media only screen and (max-width:480px) {
+      table.mj-full-width-mobile { width: 100% !important; }
+      td.mj-full-width-mobile { width: auto !important; }
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:${CANVAS};">
-  <div style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;color:${CANVAS};">${escapeHtml(
-    options.preheader
-  )}${preheaderPadding}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${CANVAS}" style="width:100%;background-color:${CANVAS};border-collapse:collapse;">
-    <tr>
-      <td align="center" class="email-wrap" style="padding:28px 12px;">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${SURFACE}" style="width:100%;max-width:600px;background-color:${SURFACE};border:1px solid ${BORDER};border-radius:16px;border-collapse:separate;">
-          <tr>
-            <td style="height:4px;line-height:4px;font-size:4px;background-color:${BRAND};border-radius:16px 16px 0 0;">&nbsp;</td>
-          </tr>
-          <tr>
-            <td class="card-pad" style="padding:24px 34px 0 34px;">
-              <a href="${escapeHtml(
-                options.siteUrl
-              )}" target="_blank" rel="noopener" style="display:inline-block;font-family:${FONT};font-size:24px;line-height:28px;font-weight:700;letter-spacing:-0.6px;color:${BRAND_DARK};text-decoration:none;">Slax</a>
-            </td>
-          </tr>
-          <tr>
-            <td class="card-pad" style="padding:20px 34px 0 34px;">
-              <div style="font-family:${FONT};font-size:10px;line-height:14px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${BRAND};">${escapeHtml(
-    options.eyebrow
-  )}</div>
-              ${
-                options.greetingHtml
-                  ? `<div style="font-family:${FONT};font-size:15px;line-height:22px;color:${MUTED};padding-top:10px;">${options.greetingHtml}</div>`
-                  : ""
-              }
-              <h1 class="hero-heading" style="margin:${
-                options.greetingHtml ? "6px" : "10px"
-              } 0 0 0;font-family:${FONT};font-size:28px;line-height:36px;font-weight:700;letter-spacing:-0.4px;color:${INK};">${
-    options.headingHtml
-  }</h1>
-              <p style="margin:12px 0 0 0;font-family:${FONT};font-size:15px;line-height:23px;color:${BODY};">${
-                options.introHtml
-              }</p>
-            </td>
-          </tr>
-          <tr>
-            <td class="card-pad" style="padding:24px 34px 0 34px;">
-              ${options.sectionsHtml}
-            </td>
-          </tr>
-          <tr>
-            <td class="card-pad" style="padding:28px 34px 0 34px;">
-              ${ctaHtml(options.dashboardUrl)}
-            </td>
-          </tr>
-          <tr>
-            <td class="card-pad" style="padding:26px 34px 0 34px;">
-              <div style="height:1px;line-height:1px;font-size:1px;background-color:${HAIRLINE};mso-line-height-rule:exactly;">&nbsp;</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="card-pad" style="padding:18px 34px 28px 34px;">
-              ${footerHtml(options.dashboardUrl)}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
+<body style="word-spacing:normal;">
+  <div style="">
+    ${columns}
+  </div>
 </body>
 </html>`;
+}
+
+function logoRow(logoUrl: string, width: number): string {
+  return `<tr>
+    <td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
+      <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border-spacing:0px;">
+        <tbody>
+          <tr>
+            <td style="width:${width}px;">
+              <img height="auto" src="${escapeHtml(
+                logoUrl
+              )}" alt="Slax" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%;font-size:13px;" width="${width}" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </td>
+  </tr>`;
+}
+
+function footerColumn(
+  siteUrl: string,
+  linkLabel: string,
+  variant: "reminder" | "birthday"
+): string {
+  const font = variant === "birthday" ? "helvetica" : "Helvetica, sans-serif";
+  const firstPadding =
+    variant === "birthday"
+      ? "padding:10px 25px;padding-top:30px;"
+      : "padding:10px 25px;padding-bottom:14px;";
+  const secondPadding =
+    variant === "birthday"
+      ? "padding:10px 25px;padding-top:10px;"
+      : "padding:10px 25px;padding-bottom:10px;";
+
+  return legacyColumn(`<tr>
+    <td align="center" style="font-size:0px;${firstPadding}word-break:break-word;">
+      <div style="font-family:${font};font-size:15px;line-height:1;text-align:center;color:#000000;">This is an automated email, if you don't want to hear from us you may login to <a style="text-decoration:none;color:${LINK_BLUE}" href="${escapeHtml(
+        siteUrl
+      )}">${escapeHtml(
+        linkLabel
+      )}</a> and delete your account. Thank You</div>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" style="font-size:0px;${secondPadding}word-break:break-word;">
+      <div style="font-family:${font};font-size:15px;line-height:1;text-align:center;color:#000000;">&#169; ${copyrightYear()} Slax. All rights reserved</div>
+    </td>
+  </tr>`);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -549,56 +289,91 @@ export function buildReminderEmail(data: ReminderEmailData): {
   text: string;
 } {
   const siteUrl = normalizeSiteUrl(data.siteUrl);
-  const dashboardUrl = `${siteUrl}/dashboard`;
-  const content = buildReminderContent(data);
+  const logoUrl = `${siteUrl}/logo.png`;
+  const greeting = escapeHtml(cleanText(greetingFromEmail(data.user)));
+  const content = normaliseReminder(data);
 
-  const html = renderDocument({
-    subject: content.subject,
-    preheader: content.preheader,
-    eyebrow: content.eyebrow,
-    greetingHtml: `Hey ${escapeHtml(cleanText(greetingFromEmail(data.user)))},`,
-    headingHtml: escapeHtml(content.heading),
-    introHtml: content.intro,
-    sectionsHtml: sectionsHtml(content),
-    dashboardUrl,
-    siteUrl,
-  });
+  const header = legacyColumn(`${logoRow(logoUrl, 160)}
+    <tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
+        <div style="font-family:${FONT};font-size:24px;font-weight:bold;line-height:1;text-align:center;color:#000000;">Hey ${greeting},</div>
+      </td>
+    </tr>`);
 
-  const textLines: string[] = [];
-  textLines.push(
-    `Hey ${cleanText(greetingFromEmail(data.user))},`,
-    ""
-  );
-  textLines.push(content.heading, "", cleanText(content.intro));
+  let columns = header;
 
   if (content.today.length > 0) {
-    textLines.push("", "Make sure you wish them today:");
-    for (const name of content.today) {
-      textLines.push(`- ${name}`);
-    }
+    const names = content.today
+      .map(
+        (name) =>
+          `<div style="font-family:Helvetica, sans-serif;font-size:15px;line-height:1;text-align:center;color:#000000;">${displayName(
+            name
+          )}.</div>`
+      )
+      .join("");
+    columns += legacyColumn(`<tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;padding-bottom:15px;word-break:break-word;">
+        <div style="font-family:${FONT};font-size:20px;font-weight:bold;line-height:1;text-align:center;color:#000000;">Make sure you wish them today</div>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;padding-bottom:15px;word-break:break-word;">
+        ${names}
+      </td>
+    </tr>`);
   }
 
   if (content.upcoming.length > 0) {
-    textLines.push("", "Coming up:");
-    for (const item of content.upcoming) {
-      const label = relativeDayLabel(item.daysUntil);
-      const date = item.dateLabel ? ` (${item.dateLabel})` : "";
-      textLines.push(`- ${item.name} — ${label}${date}`);
-    }
+    const entries = content.upcoming
+      .map(
+        (item) =>
+          `<div style="font-family:Helvetica, sans-serif;font-size:15px;line-height:1;text-align:center;color:#000000;">${displayName(
+            item.name
+          )}'s birthday on ${escapeHtml(item.dateLabel)}.</div>`
+      )
+      .join("");
+    columns += legacyColumn(`<tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;padding-bottom:15px;word-break:break-word;">
+        <div style="font-family:${FONT};font-size:20px;font-weight:bold;line-height:1;text-align:center;color:#000000;">Upcoming Birthdays</div>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;padding-bottom:15px;word-break:break-word;">
+        ${entries}
+      </td>
+    </tr>`);
   }
 
+  columns += footerColumn(siteUrl, "slax", "reminder");
+
+  const html = legacyDocument(columns);
+
+  const textLines: string[] = [
+    `Hey ${cleanText(greetingFromEmail(data.user))},`,
+    "",
+  ];
+  if (content.today.length > 0) {
+    textLines.push("Make sure you wish them today");
+    for (const name of content.today) {
+      textLines.push(`${name}.`);
+    }
+    textLines.push("");
+  }
+  if (content.upcoming.length > 0) {
+    textLines.push("Upcoming Birthdays");
+    for (const item of content.upcoming) {
+      textLines.push(`${item.name}'s birthday on ${item.dateLabel}.`);
+    }
+    textLines.push("");
+  }
   textLines.push(
+    `This is an automated email, if you don't want to hear from us you may login to slax at ${siteUrl} and delete your account. Thank You`,
     "",
-    `Open Slax: ${dashboardUrl}`,
-    "",
-    "You're receiving this because you have a Slax account.",
-    `Manage reminders: ${dashboardUrl}`,
-    "",
-    `© ${copyrightYear()} Slax. All rights reserved.`
+    `© ${copyrightYear()} Slax. All rights reserved`
   );
 
   return {
-    subject: content.subject,
+    subject: "Birthday Reminder from Slax",
     html,
     text: `${textLines.join("\n").replace(/\n{3,}/g, "\n\n").trim()}\n`,
   };
@@ -614,47 +389,36 @@ export function buildBirthdayEmail(data: BirthdayEmailData): {
   text: string;
 } {
   const siteUrl = normalizeSiteUrl(data.siteUrl);
-  const dashboardUrl = `${siteUrl}/dashboard`;
+  const logoUrl = `${siteUrl}/logo.png`;
   const name = plainName(data.name) || "friend";
   const safeName = displayName(name);
-  const subject = sanitizeHeaderValue(`Happy Birthday, ${headerName(name)}! 🎉`, 90);
+  const subject = sanitizeHeaderValue(
+    `Happy Birthday ${headerName(name)}`,
+    90
+  );
 
-  const headingHtml = `Happy Birthday, ${safeName}! 🎉`;
-  const introHtml =
-    "Another trip around the sun. We hope today is slow in the best way — good food, favourite people, and a few minutes that are entirely yours.";
-  const calloutHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:${ACCENT};border-left:3px solid ${BRAND};border-radius:0 10px 10px 0;">
-  <tr>
-    <td class="section-pad" style="padding:18px 20px;">
-      <div style="font-family:${FONT};font-size:15px;line-height:22px;font-weight:600;color:${BRAND_DARK};">Make a wish. We&#39;ll take care of the reminders.</div>
-      <div style="font-family:${FONT};font-size:13px;line-height:20px;color:${BODY};padding-top:5px;">— The Slax team</div>
-    </td>
-  </tr>
-</table>`;
+  const columns =
+    legacyColumn(`${logoRow(logoUrl, 100)}
+    <tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;padding-top:80px;word-break:break-word;">
+        <div style="font-family:helvetica;font-size:35px;line-height:1;text-align:center;color:#000000;">Happy Birthday ${safeName}</div>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="font-size:0px;padding:10px 25px;padding-top:40px;word-break:break-word;">
+        <div style="font-family:sans-serif,Arial,Georgia,Helvetica;font-size:15px;line-height:20px;text-align:center;color:#000000;">Hold Tight!!! Your life is about to blast into the stratosphere. 10, 9, 8, 7, 6, 5, 4, 3. 2 1 HAPPY BIRTHDAY!! P.S. don't forget your seatbelt.</div>
+      </td>
+    </tr>`) + footerColumn(siteUrl, "Slax", "birthday");
 
-  const html = renderDocument({
-    subject,
-    preheader: `A small birthday note from Slax for ${name}.`,
-    eyebrow: "A note from Slax",
-    headingHtml,
-    introHtml,
-    sectionsHtml: calloutHtml,
-    dashboardUrl,
-    siteUrl,
-  });
+  const html = legacyDocument(columns);
 
-  const text = `Happy Birthday, ${name}! 🎉
+  const text = `Happy Birthday ${name}
 
-Another trip around the sun. We hope today is slow in the best way — good food, favourite people, and a few minutes that are entirely yours.
+Hold Tight!!! Your life is about to blast into the stratosphere. 10, 9, 8, 7, 6, 5, 4, 3. 2 1 HAPPY BIRTHDAY!! P.S. don't forget your seatbelt.
 
-Make a wish. We'll take care of the reminders.
-— The Slax team
+This is an automated email, if you don't want to hear from us you may login to Slax at ${siteUrl} and delete your account. Thank You
 
-Open Slax: ${dashboardUrl}
-
-You're receiving this because you have a Slax account.
-Manage reminders: ${dashboardUrl}
-
-© ${copyrightYear()} Slax. All rights reserved.
+© ${copyrightYear()} Slax. All rights reserved
 `;
 
   return { subject, html, text };
